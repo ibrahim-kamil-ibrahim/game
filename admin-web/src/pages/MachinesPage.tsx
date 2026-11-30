@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Download,
   Eye,
   Gamepad2,
   MoreVertical,
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 import {
   createMachine,
   deleteMachine,
+  downloadAllQr,
   listAllMachineCodes,
   listMachines,
   setMachineStatus,
@@ -174,6 +176,15 @@ export function MachinesPage() {
     onError: (error) => toast.error(errorMessage(error)),
   });
 
+  const downloadAllMutation = useMutation({
+    mutationFn: (format: 'png' | 'pdf') => downloadAllQr(format),
+    onSuccess: (count, format) =>
+      toast.success(
+        `${count} QR code${count === 1 ? '' : 's'} downloaded as ZIP (${format.toUpperCase()})`,
+      ),
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
   const machines = machinesQuery.data?.items ?? [];
   const meta = machinesQuery.data?.meta;
   const selectableMachines = machines.filter((machine) => !machine.activeSession);
@@ -275,6 +286,17 @@ export function MachinesPage() {
             </Select>
           </div>
           <div className="flex items-center gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Download className="h-4 w-4" />}
+              loading={downloadAllMutation.isPending}
+              disabled={machines.length === 0}
+              onClick={() => downloadAllMutation.mutate('png')}
+              title="Download a ZIP with every machine QR code, each named with the machine name and ID"
+            >
+              Download all QR
+            </Button>
             {selectedIds.size > 0 ? (
               <Button
                 variant="danger"

@@ -123,6 +123,23 @@ export async function fetchQrBlob(id: string): Promise<Blob> {
   return response.data as Blob;
 }
 
+/** Downloads every machine QR code as a single ZIP archive. */
+export async function downloadAllQr(format: 'png' | 'pdf' = 'png'): Promise<number> {
+  const response = await api.get('/machines/qr/all', {
+    params: { format },
+    responseType: 'blob',
+  });
+  const filename = getFilenameFromHeaders(
+    response.headers as Record<string, unknown>,
+    `all-machine-qr-codes_${format}.zip`,
+  );
+  saveBlob(response.data as Blob, filename);
+  const count = Number(
+    (response.headers as Record<string, unknown>)['x-qr-count'] ?? 0,
+  );
+  return Number.isFinite(count) ? count : 0;
+}
+
 export async function getMachineHistory(
   id: string,
   params: { page?: number; pageSize?: number } = {},

@@ -17,7 +17,7 @@ import {
   setMachineStatus,
   updateMachine,
 } from './machineService';
-import { getQrInfo, renderQrPdf, renderQrPng } from '../../services/qrRenderService';
+import { getQrInfo, renderAllQrZip, renderQrPdf, renderQrPng } from '../../services/qrRenderService';
 
 const router = Router();
 
@@ -86,6 +86,30 @@ router.post(
   asyncHandler(async (req, res) => {
     const machine = await createMachine(req.user!.businessId, req.body, req.user!.id, req);
     res.status(201).json({ success: true, data: machine });
+  }),
+);
+
+// Bulk download: every active machine QR code as one ZIP.
+// Registered before /:id so "qr" is not captured as a machine id.
+router.get(
+  '/qr/all',
+  requireRole('ADMIN'),
+  validate({ query: z.object({ format: z.enum(['png', 'pdf']).default('png') }) }),
+  asyncHandler(async (req, res) => {
+    const format = (req.query as { format: string }).format as 'png' | 'pdf';
+    const { stream, filename, count } = await renderAllQrZip(req.user!.businessId, format);
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-QR-Count', String(count));
+    stream.on('error', (error) => {
+      // eslint-disable-next-line no-console
+      console.error('QR zip stream error', error);
+      if (!res.headersSent) res.status(500).end();
+      else res.destroy();
+    });
+    stream.pipe(res);
   }),
 );
 
